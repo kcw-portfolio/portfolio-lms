@@ -1,0 +1,74 @@
+server:
+  port: 20400
+spring:
+  resources:
+    static-locations: file:./webapp
+
+  jpa:
+    properties.hibernate.format_sql: true
+    database: POSTGRESQL
+    show-sql: false
+    hibernate:
+      ddl-auto: update
+      
+      
+  datasource:
+    platform: postgres
+    url: jdbc:postgresql://127.0.0.1:5432/chonnam_clu
+    username: chonnamclu
+    password: clu2020
+    driverClassName: org.postgresql.Driver 
+    initialization-mode: always
+    sql-script-encoding: utf-8
+    
+  #http:
+    #servlet:
+      #max-file-size: 500MB
+      #max-request-size: 500MB
+      
+logging:
+  config: classpath:logback.xml
+  
+  http:
+    encoding.charset : UTF-8
+    encoding.enabled : true
+    encoding.force : true
+  
+spring.jackson.serialization.fail-on-empty-beans: false
+spring.mustache.suffix: .html
+spring.thymeleaf.cache: false
+
+#======================================================
+## Multipart properties
+# Enable multipart uploads
+spring.servlet.multipart.enabled: true
+ 
+# Max file size.
+spring.servlet.multipart.max-file-size: 200MB
+ 
+# Max Request Size
+spring.servlet.multipart.max-request-size: 215MB
+ 
+## File Storage Properties
+# All files uploaded through the REST API will be stored in this directory
+ 
+## 프로젝트내의 폴더에 업로드 파일을 설정하고 싶으면 16번째 줄처럼 
+## 본인 PC의 특정 dir에 업로드 하고 싶으면 17번쨰 줄처럼 설정한다. 
+#file.upload-dir=./uploads 
+file.upload-dir: c:/datarepo
+#========================================================
+
+#management.security.enabled: false
+#spring.devtools.livereload.enabled: true
+
+# save.file.path: /kepco-iot-ar/uploaded/
+clu:
+  files:
+    path:
+      forms: ./files/forms
+      excelTemp: ./files/excel/temp
+      excelDownload: ./files/excel/download
+      fileTemp: ./files/temp
+      fileUpload: ./files/upload
+      boardImageFile: ./files/image
+  mode : 

@@ -1,0 +1,6 @@
+[submodule "src/main/java/com/chonnam/clu/mails"]
+	path = src/main/java/com/chonnam/clu/mails
+	url = http://192.168.0.251:10001/10/mail-java-springboot
+[submodule "src/main/java/com/chonnam/clu/sms"]
+	path = src/main/java/com/chonnam/clu/sms
+	url = http://192.168.0.251:10001/10/sms-java-springboot

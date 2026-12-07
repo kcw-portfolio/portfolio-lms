@@ -1,0 +1,260 @@
+package com.chonnam.clu.file.services.impl;
+
+import com.chonnam.clu.config.FilePathProperties;
+import com.chonnam.clu.file.models.FileTemporary;
+import com.chonnam.clu.file.models.ReportFile;
+import com.chonnam.clu.file.repositories.ReportFileRepository;
+import com.chonnam.clu.file.services.FileTemporaryService;
+import com.chonnam.clu.file.services.ReportFileService;
+import com.chonnam.clu.program.models.Report;
+import com.chonnam.clu.program.repositories.ReportRepository;
+import com.chonnam.clu.utils.SearchParam;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+@Service
+public class ReportFileServiceImpl extends FileAuditableServiceImpl<ReportFile> implements ReportFileService<ReportFile> {
+
+    private static final Logger LOG = LogManager.getLogger(ReportFileServiceImpl.class);
+
+    @Autowired
+    ReportFileRepository reportFileRepository;
+
+    @Autowired
+    FileTemporaryService fileTemporaryService;
+
+    @Autowired
+    ReportRepository reportRepository;
+
+    @Autowired
+    private FilePathProperties filePathProperties;
+
+    final String BOARD_ID = "reports";
+
+    @Override
+    public ResponseEntity<?> transfer(Long boardSeq, Map map) {
+        List<Object> file = new ArrayList<>();
+        String key = null;
+        Optional<Report> oReport = reportRepository.findById(boardSeq);
+        if(oReport.isPresent()){
+            for(int i = 0 ; i< map.size(); i++){
+                LOG.info("file" + (i + 1) + ":" + map.get("file" + (i + 1)));
+                key = String.valueOf(map.get("file" + (i + 1)));
+                LOG.info("key : " + key);
+                file.add(getTransFileOne(boardSeq, key).getBody());
+            }
+        } else {
+            return new ResponseEntity<>("null", HttpStatus.NOT_FOUND);
+        }
+        return new ResponseEntity<>(file, HttpStatus.OK);
+    }
+
+    @Override
+    public ResponseEntity<?> getTransFileOne(Long boardSeq, String key) {
+        ReportFile file = new ReportFile();
+        Report report = null;
+        FileTemporary fileTemporary = null;
+        ResponseEntity<?> result = null;
+        Date date = new Date();
+        SimpleDateFormat format = new SimpleDateFormat("yyyy");
+        String year = format.format(date);
+        try {
+            fileTemporary = fileTemporaryService.getFileTemporaryOne(key);
+            file.setFileDate(fileTemporary.getFileDate());
+            String folderPath = filePathProperties.getFileUpload() + "/" + year;            
+            //파일 업로드 시간 포함으로 수정
+            String fullPath  = filePathProperties.getFileUpload() + "/" + year +"/"+ fileTemporary.getFileDate()+"_"+fileTemporary.getName();            
+            LOG.debug("id : " + fileTemporary.getId());
+            LOG.debug("path : " + filePathProperties.getFileUpload());
+            LOG.debug("folderPath : " + fullPath);
+            LOG.debug("fullPath : " + fullPath);
+            file.setFileExt(fileTemporary.getExt());
+            file.setFileFolderPath(folderPath);
+            file.setFileFullPath(fullPath);
+            file.setFileName(fileTemporary.getName());
+            file.setFileSize(fileTemporary.getSize());
+            file.setId(fileTemporary.getId());
+            file.setKey(fileTemporary.getKey());
+            file.setMimeType(fileTemporary.getMimeType());
+            file.setParamName(fileTemporary.getParamName());
+            file.setCategory(BOARD_ID);
+            file.setInserted(new Date());
+
+            report = reportRepository.findBySeq(boardSeq);
+            //순환 참조 수정
+            if(report != null) {
+                report.setReportFiles(null);
+            }
+            /*
+            if (loginData != null) {
+                file.setInsertedBy(loginData.getSeq());
+            }
+             */
+            file.setReport(report);
+            file = reportFileRepository.save(file);
+            reportFileRepository.refresh(file);
+
+
+            result = new ResponseEntity<>(file, HttpStatus.OK);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+
+        // 파일 복사 처리
+        if (result.getStatusCode() == HttpStatus.OK || result.getStatusCode() == HttpStatus.CREATED) {
+            try {
+                super.fileCopy((ReportFile) result.getBody(), year);
+            } catch (Exception e) {
+                e.printStackTrace();
+                result = new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+            }
+        } else {
+            result = new ResponseEntity<>("file copy failure", HttpStatus.NOT_FOUND);
+        }
+        return result;
+    }
+
+    @Override
+    public ReportFile getFileOne(String key) {
+        ReportFile file = null;
+        try {
+            file = super.fileNullCheck(reportFileRepository.findByKey(key));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return file;
+    }
+
+    @Override
+    public <U> U findAll(SearchParam searchParam, Long boardSeq) {
+    	U u = null;
+        try {
+        	u = reportFileRepository.findAll(searchParam, boardSeq, ReportFile.class);;
+        } catch (Exception e) {
+        	e.printStackTrace();
+        	LOG.error("Report FilefindAll error : " + e.getMessage());
+        }
+        return u;
+    }
+
+    @Override
+    public Resource download(String key, Boolean routing) throws IOException {
+        try {
+            ReportFile file = getFileOne(key);
+            Resource resource = super.getDownloadResource(file, key);
+            if (resource.exists()) {
+                /* 파일 다운로드 카운트 추가할 경우 주석 해제
+                if (!routing) {
+                    file.setDownloadCnt(file.getDownloadCnt() + 1);
+                    fileRepository.save(file);
+                }
+                 */
+                return resource;
+            } else {
+                LOG.info("파일을 찾을 수 없습니다");
+                return null;
+            }
+        } catch (MalformedURLException e) {
+            LOG.info("파일을 찾을 수 없습니다2");
+            return null;
+        }
+
+    }
+
+    @Override
+    public boolean fileExist(String key) {
+        LOG.info("key : " + key);
+        return super.fileNullCheck(reportFileRepository.findByKey(key)) != null;
+    }
+
+    @Override
+    public ResponseEntity<?> deleteFileByKey(String key) {
+
+        ResponseEntity<?> result = null;
+        try {
+            result = deleteFileByKeyFunc(key, true);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+        return result;
+    }
+
+    private ResponseEntity<?> deleteFileByKeyFunc(String key, boolean flag) {
+
+        File chkfile = null;
+        ReportFile file = null;
+
+        ResponseEntity<?> result = null;
+        chkfile = checkExistsFile(key);
+
+        if (chkfile != null && chkfile.exists()) {
+            try {
+                chkfile.delete();
+                if (flag) {
+                    file = getFileOne(key);
+                    reportFileRepository.delete(file);
+                }
+                result = new ResponseEntity<>("success to delete file", HttpStatus.OK);
+            } catch (Exception e) {
+                e.printStackTrace();
+                return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+            }
+        } else {
+            result = new ResponseEntity<>("Not Found The File", HttpStatus.NOT_FOUND);
+        }
+        return result;
+    }
+
+    @Override
+	public void delete(List<Long> seqList) {
+    	//데이터 삭제 전 정보 저장		
+		for (Long seq : seqList) {
+			ReportFile reportFile = reportFileRepository.findBySeq(seq);
+
+			//reportFile 자료 삭제
+			LOG.info("reportFile.getKey() : " + reportFile.getKey());
+			//reportFile 자료 파일 삭제
+			deleteFileByKey(reportFile.getKey());
+            reportFileRepository.delete(seq);
+		}    	
+	}
+    
+    private File checkExistsFile(String key) {
+
+        ReportFile file = null;
+        File chkfile = null;
+        String fileFullPath = null;
+        boolean fileisExists = false;
+        try {
+            file = getFileOne(key);
+            if (file != null) {
+                fileFullPath = file.getFileFullPath();
+                LOG.debug("fileFullPath : " + fileFullPath);
+                chkfile = new File(fileFullPath);
+                fileisExists = super.checkFileIsExists(chkfile);
+                if (fileisExists) {
+                    return chkfile;
+                } else {
+                    return null;
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+}

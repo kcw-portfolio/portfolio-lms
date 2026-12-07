@@ -1,0 +1,115 @@
+package com.chonnam.clu.program.controllers;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import javax.servlet.http.HttpServletRequest;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.chonnam.clu.program.dto.MenuDto;
+import com.chonnam.clu.filters.IsAuth;
+import com.chonnam.clu.program.dto.MajorDto;
+import com.chonnam.clu.program.dto.StudentDto;
+import com.chonnam.clu.program.enums.Auth;
+import com.chonnam.clu.program.models.Menu;
+import com.chonnam.clu.program.services.MenuService;
+import com.chonnam.clu.utils.NetWorkUtils;
+import com.chonnam.clu.utils.SearchParam;
+import com.chonnam.clu.utils.SearchParameterSet;
+
+@RestController
+@RequestMapping("/api/menus")
+public class MenuController {
+
+	private final Logger LOG = LogManager.getLogger(MenuController.class);
+
+	@Autowired
+	MenuService menuService;
+
+	
+	// 메뉴  목록 조회
+	@IsAuth(isAuth = Auth.AUTH)
+	@GetMapping()
+	public <T> T findAll(@RequestParam Map<String, String> parameters, Pageable pageable) {
+		SearchParam searchParam = null;
+		SearchParameterSet searchParameterSet = new SearchParameterSet();
+		T t = null;
+		try {
+
+			searchParam = searchParameterSet.setParams(parameters, null);
+			t = menuService.findAll(searchParam, parameters);
+
+		} catch (Exception e) {
+			LOG.error("error : " + e.getMessage());
+		}
+		return t;
+	}
+	
+	// 메뉴 개별 조회
+	@IsAuth(isAuth = Auth.AUTH)
+	@GetMapping("/{seq}")
+	public MenuDto getOneBySeq(@PathVariable Long seq) {
+		return menuService.getOneBySeq(seq);
+	}
+	
+	// 메뉴  개별 조회
+	@IsAuth(isAuth = Auth.AUTH)
+	@GetMapping("/ids/{id}")
+	public MenuDto getOneById(@PathVariable String id) {
+		return menuService.getOneById(id);
+	}
+	
+	// 메뉴  입력
+	@IsAuth(isAuth = Auth.AUTH)
+	@PostMapping()
+	public MenuDto insert(HttpServletRequest req, @RequestBody Menu menu) {
+		String clientIp=  NetWorkUtils.getClientIp(req);
+		menu.setInsertedIp(clientIp);
+		return menuService.insert(menu);
+	}
+
+
+	// 메뉴  개별 수정
+	@IsAuth(isAuth = Auth.AUTH)
+	@PutMapping()
+	public MenuDto update(HttpServletRequest req, @RequestBody Menu menu) {
+		String clientIp=  NetWorkUtils.getClientIp(req);
+		menu.setUpdatedIp(clientIp);
+		return menuService.update(menu);
+	}
+	
+	// 메뉴  개별 수정
+	@IsAuth(isAuth = Auth.AUTH)
+	@PutMapping("/ids/{id}")
+	public  MenuDto update(HttpServletRequest req, @PathVariable String id, @RequestBody Menu menu) {
+		String clientIp=  NetWorkUtils.getClientIp(req);
+		menu.setUpdatedIp(clientIp);
+		return menuService.update(id, menu);
+	}
+
+	// 메뉴  개별, 다중 삭제 (삭제여부)
+	@IsAuth(isAuth = Auth.AUTH)
+	@DeleteMapping("/{seqs}")
+	public void delete(@PathVariable String seqs) {
+		List<Long> seqList = new ArrayList<Long>();
+		String[] arr = seqs.split(",");
+		for (int i = 0; i < arr.length; i++) {
+			seqList.add(Long.parseLong(arr[i]));
+		}
+		menuService.delete(seqList);
+	}	
+}
